@@ -8,6 +8,7 @@ import Slider from 'react-slick';
 // Placeholder image URLs 
 const DEFAULT_BANNER_URL = 'https://firebasestorage.googleapis.com/v0/b/project-builder-app-123.appspot.com/o/placeholders%2Fdefault-banner.jpg?alt=media'; 
 const DEFAULT_PROFILE_PIC = 'https://firebasestorage.googleapis.com/v0/b/project-builder-app-123.appspot.com/o/placeholders%2Fdefault-user.jpg?alt=media'; 
+const DEFAULT_PROJECT_PIC = 'https://firebasestorage.googleapis.com/v0/b/project-builder-app-123.appspot.com/o/placeholders%2Fdefault-project.jpg?alt=media';
 
 // Custom Arrow Components (Used in settings)
 const SampleNextArrow = (props) => {
@@ -198,7 +199,7 @@ const PortfolioView = () => {
                               <h3 className={styles.cardPrimaryTitle}>{exp.title}</h3>
                               <span className={styles.periodTag}>{exp.duration}</span>
                           </div>
-                          <p className={styles.cardSubtitle}>@ {exp.company}</p>
+                          <p className={styles.cardSubtitle}>{exp.company}</p>
                           <p className={styles.descriptionText}>{exp.description}</p>
                       </div>
                   ))}
@@ -217,20 +218,21 @@ const PortfolioView = () => {
                               <h3 className={styles.cardPrimaryTitle}>{edu.degree} in {edu.field}</h3>
                               <span className={styles.periodTag}>{edu.period}</span>
                           </div>
-                          <p className={styles.cardSubtitle}>@ {edu.institution}</p>
+                          <p className={styles.cardSubtitle}>{edu.institution}</p>
                       </div>
                   ))}
               </div>
           </section>
       )}
 
-      {/* 5. TECHNICAL SKILLS SECTION (react-slick Carousel) */}
+      {/* 5. TECHNICAL SKILLS SECTION (react-slick Carousel - CORRECTED) */}
       {profile.skills && profile.skills.length > 0 && (
           <section className={styles.carouselSection}>
               <h2 className={styles.sectionTitle}>Technical Skills</h2>
               <Slider {...carouselSettings}> 
                   {profile.skills.map((skill, index) => (
                       <div key={index}> 
+                          {/* CRITICAL FIX: Only apply the skillTag class directly */}
                           <div className={styles.skillTag}>
                               <span>{skill}</span>
                           </div>
@@ -240,7 +242,7 @@ const PortfolioView = () => {
           </section>
       )}
 
-      {/* 6. PROJECTS SECTION (react-slick Carousel) */}
+      {/* 6. PROJECTS SECTION (react-slick Carousel - Image Display) */}
       {projects && projects.length > 0 && (
           <section className={styles.carouselSection}>
               <h2 className={styles.sectionTitle}>Featured Projects</h2>
@@ -249,29 +251,49 @@ const PortfolioView = () => {
                       <div key={project.id}>
                           <div className={styles.projectCard}>
                             <div className={styles.projectCardInner}>
-                                <h3 className={styles.projectName}>{project.title}</h3>
-                                <p className={styles.projectDescription}>{project.description}</p>
                                 
-                                <div className={styles.projectLinks}>
-                                    <a 
-                                        href={project.github} 
-                                        target="_blank" 
-                                        rel="noopener noreferrer" 
-                                        className={`${styles.projectLink} ${styles.githubLink}`}
-                                    >
-                                        View Code
-                                    </a>
-                                    {project.demo && (
-                                        <a 
-                                            href={project.demo} 
-                                            target="_blank" 
-                                            rel="noopener noreferrer" 
-                                            className={`${styles.projectLink} ${styles.demoLink}`}
-                                        >
-                                            Live Demo
-                                        </a>
+                                {/* Image Section */}
+                                <div className={styles.projectImageContainer}>
+                                    {project.imageUrl ? (
+                                        <img 
+                                            src={project.imageUrl || DEFAULT_PROJECT_PIC} /* Use default if URL is saved but empty */
+                                            alt={`Image for ${project.title}`} 
+                                            className={styles.projectImage} 
+                                        />
+                                    ) : (
+                                        <span className={styles.projectImagePlaceholder}>🛠️</span>
                                     )}
                                 </div>
+                                
+                                {/* Text Content Section */}
+                                <div className={styles.projectTextContent}>
+                                    <div>
+                                        <h3 className={styles.projectName}>{project.title}</h3>
+                                        <p className={styles.projectDescription}>{project.description}</p>
+                                    </div>
+                                    
+                                    <div className={styles.projectLinks}>
+                                        <a 
+                                            href={project.github} 
+                                            target="_blank" 
+                                            rel="noopener noreferrer" 
+                                            className={`${styles.projectLink} ${styles.githubLink}`}
+                                        >
+                                            View Code
+                                        </a>
+                                        {project.demo && (
+                                            <a 
+                                                href={project.demo} 
+                                                target="_blank" 
+                                                rel="noopener noreferrer" 
+                                                className={`${styles.projectLink} ${styles.demoLink}`}
+                                            >
+                                                Live Demo
+                                            </a>
+                                        )}
+                                    </div>
+                                </div>
+
                             </div>
                           </div>
                       </div>
