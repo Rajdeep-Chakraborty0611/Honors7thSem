@@ -1,39 +1,151 @@
+// frontend/src/services/firestoreService.js
+
 import { db } from '../firebaseConfig';
 import { doc, getDoc, setDoc, collection, query, where, getDocs, addDoc, updateDoc, deleteDoc } from 'firebase/firestore';
-import { storage } from '../firebaseConfig'; 
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 
-// --- New: Image Upload Functions ---
+// CRITICAL FIX: Add a reliable fallback URL. 
+// If VITE_S3_UPLOAD_SERVER_URL is undefined (which is likely the case), 
+// it will default to the expected port.
+const S3_UPLOAD_SERVER_URL = import.meta.env.VITE_S3_UPLOAD_SERVER_URL || 'http://localhost:3001';
+
+// --- New: S3 Image Upload Function (via custom backend) ---
 
 /**
- * Uploads a file to Firebase Storage and returns the public URL.
+ * Uploads a file to the custom Node.js server, which then sends it to S3, and returns the public URL.
  * @param {File} file - The file object to upload.
- * @param {string} uid - The user's ID.
- * @param {string} type - 'profile' or 'banner'.
+ * @param {string} uid - The user's ID (used for folder path).
+ * @param {string} type - 'profile' or 'banner' (used for file naming).
  */
 export const uploadFile = async (file, uid, type) => {
-    // Determine the storage path (e.g., 'users/userId/profile.jpg')
-    const fileExtension = file.name.split('.').pop();
-    const storagePath = `users/${uid}/${type}.${fileExtension}`;
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('userId', uid);
+    formData.append('fileType', type);
     
-    const storageRef = ref(storage, storagePath);
+    // Use the reliable, absolute URL
+    const uploadUrl = `${S3_UPLOAD_SERVER_URL}/api/upload-s3`; 
+
+    // 1. Send POST request to the custom backend server
+    const response = await fetch(uploadUrl, {
+        method: 'POST',
+        body: formData,
+    });
+
+    if (!response.ok) {
+        // Handle server-side errors
+        const errorText = await response.text();
+        let errorMessage = `Upload failed with status ${response.status}.`;
+        
+        try {
+            const errorData = JSON.parse(errorText);
+            errorMessage = errorData.message || errorMessage;
+        } catch {
+            errorMessage = errorText || errorMessage;
+        }
+
+        throw new Error(errorMessage);
+    }
     
-    // Upload the file
-    const snapshot = await uploadBytes(storageRef, file);
-    
-    // Get the permanent download URL
-    const downloadURL = await getDownloadURL(snapshot.ref);
-    
-    return downloadURL;
+    // 2. Success: Parse the JSON response containing the S3 URL
+    const data = await response.json();
+    return data.url; // Returns the public S3 URL
+};
+
+// --- Keep all existing Firestore functions unchanged ---
+
+/**
+ * Fetches the specific user's profile data.
+ */
+export const getUserProfile = async (uid) => {
+  if (!uid) return null;
+  const userRef = doc(db, 'users', uid);
+  const userSnap = await getDoc(userRef);
+  
+  if (userSnap.exists()) {
+    return userSnap.data();
+  }
+  return null;
+};
+
+/**
+ * Updates the user's profile data (saves S3 URLs received from uploadFile).
+ */
+export const updateProfile = async (uid, profileData) => {
+  if (!uid) throw new Error("User ID is required for updating profile.");
+  const userRef = doc(db, 'users', uid);
+  await updateDoc(userRef, profileData);
 };
 
 
-// --- 1. User Profile Functions ---
+// --- Project Management Functions ---
+
+const projectsCollection = collection(db, 'projects');
+
+/**
+ * Fetches all projects for the current user.
+ */
+export const getProjects = async (uid) => {
+  if (!uid) return [];
+  const q = query(projectsCollection, where('userId', '==', uid));
+  const querySnapshot = await getDocs(q);
+  
+  const projects = [];
+  querySnapshot.forEach((doc) => {
+    projects.push({ id: doc.id, ...doc.data() });
+  });
+  return projects;
+};
+
+/**
+ * Adds a new project.
+ */
+export const addProject = async (uid, projectData) => {
+  const newProject = {
+    ...projectData,
+    userId: uid, // Link the project to the user
+    createdAt: new Date(),
+  };
+  const docRef = await addDoc(projectsCollection, newProject);
+  return { id: docRef.id, ...newProject };
+};
+
+/**
+ * Updates an existing project.
+ */
+export const updateProject = async (projectId, projectData) => {
+  const projectRef = doc(db, 'projects', projectId);
+  await updateDoc(projectRef, projectData);
+};
+
+/**
+ * Deletes a project.
+ */
+export const deleteProject = async (projectId) => {
+  const projectRef = doc(db, 'projects', projectId);
+  await deleteDoc(projectRef);
+};
+
+/**
+ * Finds a user's profile based on their public username (used for PortfolioView).
+ */
+export const getProfileByUsername = async (username) => {
+  if (!username) return null;
+  
+  const q = query(collection(db, 'users'), where('username', '==', username.toLowerCase()));
+  
+  const querySnapshot = await getDocs(q);
+  
+  if (querySnapshot.empty) {
+    return null; // User not found
+  }
+  
+  const userDoc = querySnapshot.docs[0];
+  
+  return userDoc.data();
+};
 
 /**
  * Ensures a user document exists in Firestore upon first login (Google Auth).
- * This is called immediately after a successful sign-in.
- * @param {object} user - The Firebase User object (from result.user)
  */
 export const ensureUserProfileExists = async (user) => {
   const userRef = doc(db, 'users', user.uid);
@@ -59,8 +171,12 @@ export const ensureUserProfileExists = async (user) => {
       linkedin: '',
       twitter: '',
       
+      // IMAGES (Defaults/Placeholders)
+      profilePicUrl: '', // Will be updated by uploadFile
+      bannerUrl: '', // Will be updated by uploadFile
+
       // SKILLS (Array of strings for quick display)
-      skills: ['React', 'JavaScript', 'HTML/CSS', 'Firebase'],
+      skills: ['React', 'JavaScript', 'HTML/CSS', 'MongoDB'],
 
       // EDUCATION (Array of objects)
       education: [],
@@ -72,105 +188,4 @@ export const ensureUserProfileExists = async (user) => {
     });
   }
   return (await getDoc(userRef)).data();
-};
-
-/**
- * Fetches the specific user's profile data.
- * @param {string} uid - The Firebase User ID (user.uid)
- */
-export const getUserProfile = async (uid) => {
-  if (!uid) return null;
-  const userRef = doc(db, 'users', uid);
-  const userSnap = await getDoc(userRef);
-  
-  if (userSnap.exists()) {
-    return userSnap.data();
-  }
-  return null;
-};
-
-/**
- * Updates the user's profile data.
- * @param {string} uid - The Firebase User ID
- * @param {object} profileData - The data to update
- */
-export const updateProfile = async (uid, profileData) => {
-  if (!uid) throw new Error("User ID is required for updating profile.");
-  const userRef = doc(db, 'users', uid);
-  await updateDoc(userRef, profileData);
-};
-
-
-// --- 2. Project Management Functions ---
-
-const projectsCollection = collection(db, 'projects');
-
-/**
- * Fetches all projects for the current user.
- * @param {string} uid - The Firebase User ID
- */
-export const getProjects = async (uid) => {
-  if (!uid) return [];
-  const q = query(projectsCollection, where('userId', '==', uid));
-  const querySnapshot = await getDocs(q);
-  
-  const projects = [];
-  querySnapshot.forEach((doc) => {
-    projects.push({ id: doc.id, ...doc.data() });
-  });
-  return projects;
-};
-
-/**
- * Adds a new project.
- * @param {string} uid - The Firebase User ID
- * @param {object} projectData - The project details
- */
-export const addProject = async (uid, projectData) => {
-  const newProject = {
-    ...projectData,
-    userId: uid, // Link the project to the user
-    createdAt: new Date(),
-  };
-  const docRef = await addDoc(projectsCollection, newProject);
-  return { id: docRef.id, ...newProject };
-};
-
-/**
- * Updates an existing project.
- * @param {string} projectId - The Firestore document ID of the project
- * @param {object} projectData - The data to update
- */
-export const updateProject = async (projectId, projectData) => {
-  const projectRef = doc(db, 'projects', projectId);
-  await updateDoc(projectRef, projectData);
-};
-
-/**
- * Deletes a project.
- * @param {string} projectId - The Firestore document ID of the project
- */
-export const deleteProject = async (projectId) => {
-  const projectRef = doc(db, 'projects', projectId);
-  await deleteDoc(projectRef);
-};
-
-/**
- * Finds a user's profile based on their public username (used for PortfolioView).
- * @param {string} username - The public, unique username
- */
-export const getProfileByUsername = async (username) => {
-  if (!username) return null;
-  
-  const q = query(collection(db, 'users'), where('username', '==', username.toLowerCase()));
-  
-  const querySnapshot = await getDocs(q);
-  
-  if (querySnapshot.empty) {
-    return null; // User not found
-  }
-  
-  const userDoc = querySnapshot.docs[0];
-  
-  return userDoc.data();
 };

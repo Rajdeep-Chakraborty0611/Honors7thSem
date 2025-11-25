@@ -1,7 +1,10 @@
+// frontend/src/firebaseConfig.js
+
 import { initializeApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
-import { getStorage } from "firebase/storage";
+// REMOVED: import { getStorage } from "firebase/storage"; 
+
 // Use environment variables for security
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -16,9 +19,10 @@ const firebaseConfig = {
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
 
-// Initialize Auth and Firestore services
+// Initialize services
 export const auth = getAuth(app);
 export const db = getFirestore(app);
-export const storage = getStorage(app);
+// REMOVED: export const storage = getStorage(app); 
+
 // Initialize Google Auth Provider
 export const googleProvider = new GoogleAuthProvider();

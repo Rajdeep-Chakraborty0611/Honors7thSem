@@ -3,14 +3,13 @@ import { useParams } from 'react-router-dom';
 import { getProfileByUsername, getProjects } from '../../services/firestoreService';
 import styles from './PortfolioView.module.css'; 
 
-// Import Slider component and arrows
 import Slider from 'react-slick'; 
 
 // Placeholder image URLs 
 const DEFAULT_BANNER_URL = 'https://firebasestorage.googleapis.com/v0/b/project-builder-app-123.appspot.com/o/placeholders%2Fdefault-banner.jpg?alt=media'; 
 const DEFAULT_PROFILE_PIC = 'https://firebasestorage.googleapis.com/v0/b/project-builder-app-123.appspot.com/o/placeholders%2Fdefault-user.jpg?alt=media'; 
 
-// Custom Arrow Components for react-slick
+// Custom Arrow Components (Used in settings)
 const SampleNextArrow = (props) => {
   const { className, style, onClick } = props;
   return (
@@ -71,8 +70,7 @@ const PortfolioView = () => {
     fetchData();
   }, [username]);
 
-  // --- Helper Components ---
-  // Define LoadingMessage locally as a component for clarity
+  // --- Helper Components & Logic ---
   const LoadingMessage = ({ text }) => (
     <div className={styles.portfolioContainer} style={{ textAlign: 'center', padding: '100px' }}>
       <h1 style={{ color: 'var(--color-accent-blue)', fontSize: '2rem' }}>{text}</h1>
@@ -144,11 +142,10 @@ const PortfolioView = () => {
   return (
     <div className={styles.portfolioContainer}>
       
-      {/* 1. TOP BANNER SECTION (Using cleaned style concatenation) */}
+      {/* 1. TOP BANNER SECTION */}
       <section 
           className={styles.bannerSection}
-          // Using standard string concatenation for safer compatibility
-          style={{ backgroundImage: 'url(' + userBanner + ')' }} 
+          style={{ backgroundImage: 'url(' + userBanner + ')' }}
       >
           <h1 className={styles.bannerOverlayText}>
               {profile.tagline || profile.title || "Digital Portfolio"}
@@ -190,7 +187,44 @@ const PortfolioView = () => {
           </div>
       </section>
 
-      {/* 3. TECHNICAL SKILLS SECTION (react-slick Carousel) */}
+      {/* 3. WORK EXPERIENCE Section (TIMELINE FORMAT) */}
+      {(profile.experience?.length > 0) && (
+          <section className={styles.carouselSection}>
+              <h2 className={styles.sectionTitle}>Work Experience</h2>
+              <div className={styles.timelineContainer}>
+                  {profile.experience.map((exp, index) => (
+                      <div key={index} className={styles.experienceCard}>
+                          <div className={styles.cardHeader}>
+                              <h3 className={styles.cardPrimaryTitle}>{exp.title}</h3>
+                              <span className={styles.periodTag}>{exp.duration}</span>
+                          </div>
+                          <p className={styles.cardSubtitle}>@ {exp.company}</p>
+                          <p className={styles.descriptionText}>{exp.description}</p>
+                      </div>
+                  ))}
+              </div>
+          </section>
+      )}
+
+      {/* 4. EDUCATION Section (TIMELINE FORMAT) */}
+      {(profile.education?.length > 0) && (
+          <section className={styles.carouselSection}>
+              <h2 className={styles.sectionTitle}>Education</h2>
+              <div className={styles.timelineContainer}>
+                  {profile.education.map((edu, index) => (
+                      <div key={index} className={styles.educationCard}>
+                          <div className={styles.cardHeader}>
+                              <h3 className={styles.cardPrimaryTitle}>{edu.degree} in {edu.field}</h3>
+                              <span className={styles.periodTag}>{edu.period}</span>
+                          </div>
+                          <p className={styles.cardSubtitle}>@ {edu.institution}</p>
+                      </div>
+                  ))}
+              </div>
+          </section>
+      )}
+
+      {/* 5. TECHNICAL SKILLS SECTION (react-slick Carousel) */}
       {profile.skills && profile.skills.length > 0 && (
           <section className={styles.carouselSection}>
               <h2 className={styles.sectionTitle}>Technical Skills</h2>
@@ -206,11 +240,11 @@ const PortfolioView = () => {
           </section>
       )}
 
-      {/* 4. PROJECTS SECTION (react-slick Carousel) */}
+      {/* 6. PROJECTS SECTION (react-slick Carousel) */}
       {projects && projects.length > 0 && (
           <section className={styles.carouselSection}>
               <h2 className={styles.sectionTitle}>Featured Projects</h2>
-              <Slider {...carouselSettings}> 
+              <Slider {...carouselSettings}>
                   {projects.map(project => (
                       <div key={project.id}>
                           <div className={styles.projectCard}>
@@ -246,10 +280,10 @@ const PortfolioView = () => {
           </section>
       )}
       
-      {/* 5. Footer */}
+      {/* 7. Footer */}
       <footer className={styles.footer}>
           <p>© {new Date().getFullYear()} {profile.name || 'Developer'}. All rights reserved.</p>
-          <p>Powered by the Profolio App.</p>
+          <p>Powered by the Portfolio Builder App.</p>
       </footer>
     </div>
   );

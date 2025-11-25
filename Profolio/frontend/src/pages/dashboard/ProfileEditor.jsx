@@ -119,7 +119,7 @@ const ProfileEditor = () => {
         }
     } catch (uploadError) {
         console.error("Image Upload Error:", uploadError);
-        setMessage(`❌ Image upload failed: ${uploadError.message}. Please check Firebase Storage rules.`);
+        setMessage(`❌ Image upload failed: ${uploadError.message}.`);
         setIsSubmitting(false);
         return;
     }
